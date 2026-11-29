@@ -3,8 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>FollowUp Pro </title>
-table {
+  <title>FollowUp Pro</title>
+ <style>
+  table {
   width: 100%;
   border-collapse: collapse;
   background: white;
@@ -45,7 +46,6 @@ td {
   box-shadow: 0 4px 12px rgba(0,0,0,0.06);
   border-left: 5px solid #2563eb;
 }  
-  <style>
 * {
   box-sizing: border-box;
 }
@@ -157,7 +157,44 @@ th {
 </style>
 </head>
 <body>
-<header>
+
+<section id="authPanel">
+  <h2>Connexion à FollowUp Pro</h2>
+
+  <form id="authForm">
+    <label for="authEmail">Adresse e-mail</label>
+    <input
+      type="email"
+      id="authEmail"
+      placeholder="Ton adresse e-mail"
+      required
+    >
+
+    <label for="authPassword">Mot de passe</label>
+    <input
+      type="password"
+      id="authPassword"
+      placeholder="Choisis un mot de passe"
+      required
+      minlength="6"
+    >
+
+    <button type="button" id="signupButton">
+      Créer un compte
+    </button>
+
+    <button type="submit" id="loginButton">
+      Se connecter
+    </button>
+
+    <p id="authMessage"></p>
+  </form>
+<button id="logoutButton" type="button">
+  Déconnexion
+</button>
+</section>
+
+  <header>
   <h1>FollowUp Pro</h1>
   <p>Suivez vos clients et n'oubliez plus vos rappels.</p>
 </header>
@@ -224,9 +261,78 @@ th {
     afficherClients();
   }
 
-  function sauvegarderClients() {
-    localStorage.setItem(CLE_STOCKAGE, JSON.stringify(clients));
+
+async function sauvegarderClients() {
+  // 1. Créer un identifiant stable pour chaque client
+  clients.forEach(client => {
+    if (!client.id) {
+      client.id = crypto.randomUUID();
+    }
+  });
+
+  // 2. Sauvegarder les clients et leurs identifiants sur le téléphone
+  localStorage.setItem(
+    CLE_STOCKAGE,
+    JSON.stringify(clients)
+  );
+
+  // 3. Vérifier le compte connecté
+  const { data: { user }, error: userError } =
+    await window.followUpSupabase.auth.getUser();
+
+  if (userError) {
+    $("authMessage").textContent =
+      "Sauvegardé sur le téléphone. Erreur cloud : " +
+      userError.message;
+    return;
   }
+
+  if (!user) {
+    $("authMessage").textContent =
+      "Sauvegardé sur le téléphone. Connecte-toi pour synchroniser.";
+    return;
+  }
+
+  // 4. Préparer les clients pour Supabase
+  const lignes = clients.map(client => ({
+    id: client.id,
+    user_id: user.id,
+    nom: client.nom,
+    telephone: client.telephone || null,
+    email: client.email || null,
+    date_contact: client.dateRappel || null,
+    notes: client.notes || null,
+    suivi_termine: client.statutSuivi === "completed"
+  }));
+
+  if (lignes.length === 0) {
+    $("authMessage").textContent =
+      "Aucun client à synchroniser.";
+    return;
+  }
+
+  // 5. Envoyer les clients dans le cloud
+  const { error } = await window.followUpSupabase
+    .from("clients")
+    .upsert(lignes, { onConflict: "id" });
+
+  if (error) {
+    $("authMessage").textContent =
+      "Sauvegardé sur le téléphone, mais erreur cloud : " +
+      error.message;
+    return;
+  }
+
+  $("authMessage").textContent =
+    "Clients sauvegardés sur le téléphone et dans le cloud !";
+window.addEventListener("online", async function() {
+  $("authMessage").textContent =
+    "Internet rétabli. Synchronisation des clients...";
+
+  await sauvegarderClients();
+});
+}
+
 
   function formatDate(value) {
     if (!value) return "Aucune date prévue";
@@ -272,12 +378,22 @@ th {
           <button type="button" class="secondary edit">Modifier</button>
           <button type="button" class="done toggle">${done ? "Remettre en attente" : "Marquer terminé"}</button>
           <button type="button" class="delete remove">Supprimer</button>
+          <a class="secondary call" href="tel:${tel}">Appeler</a>
         </div>`;
       article.querySelector("h3").textContent = nom;
       const details = article.querySelector(".clienttop .details");
       details.textContent = [tel, email].filter(Boolean).join(" • ") || "Aucun téléphone ni email";
       article.querySelector(".dateDetails").textContent = "Prochain contact : " + formatDate(date);
       article.querySelector(".edit").addEventListener("click", () => modifierClient(index));
+      article.querySelector(".call").addEventListener("click", () => {
+  if (tel) {
+  const lien = document.createElement("a");
+lien.href = "tel:" + tel;
+lien.click();
+  } else {
+    alert("Ce client n'a pas de numéro de téléphone.");
+  }
+});
       article.querySelector(".toggle").addEventListener("click", () => basculerStatut(index));
       article.querySelector(".remove").addEventListener("click", () => supprimerClient(index));
       liste.appendChild(article);
@@ -315,7 +431,51 @@ th {
     afficherClients();
     viderFormulaire();
   });
+async function chargerClientsDepuisSupabase() {
+  const { data: { user }, error: userError } =
+    await window.followUpSupabase.auth.getUser();
 
+  if (userError) {
+    $("authMessage").textContent =
+      "Erreur de connexion : " + userError.message;
+    return;
+  }
+
+  if (!user) {
+    $("authMessage").textContent =
+      "Connecte-toi avant de charger tes clients.";
+    return;
+  }
+
+  const { data, error } = await window.followUpSupabase
+    .from("clients")
+    .select("*")
+    .eq("user_id", user.id);
+
+  if (error) {
+    $("authMessage").textContent =
+      "Erreur de chargement cloud : " + error.message;
+    return;
+  }
+
+  clients = (data || []).map(client => ({
+    ...client,
+    dateRappel: client.date_contact || "",
+    statutSuivi: client.suivi_termine
+      ? "completed"
+      : "pending"
+  }));
+
+  localStorage.setItem(
+    CLE_STOCKAGE,
+    JSON.stringify(clients)
+  );
+
+  afficherClients();
+
+  $("authMessage").textContent =
+    "Clients chargés depuis le cloud !";
+}
   function modifierClient(index) {
     const client = clients[index];
     $("nom").value = client.nom || "";
@@ -337,31 +497,35 @@ th {
     afficherClients();
   }
 
-  function supprimerClient(index) {
-    if (!confirm("Voulez-vous vraiment supprimer ce client ?")) return;
-    clients.splice(index, 1);
-    sauvegarderClients();
-    afficherClients();
-    if (indexModification === index) viderFormulaire();
+  async function supprimerClient(index) {
+  if (!confirm("Voulez-vous vraiment supprimer ce client ?")) return;
+
+  const client = clients[index];
+
+  if (client.id) {
+    const { error } = await window.followUpSupabase
+      .from("clients")
+      .delete()
+      .eq("id", client.id);
+
+    if (error) {
+      alert("Erreur lors de la suppression dans le cloud : " + error.message);
+      return;
+    }
   }
 
-  $("cancelButton").addEventListener("click", viderFormulaire);
-  chargerClients();
-function exporterClients() {
-  const donnees = localStorage.getItem("followup_clients");
+  clients.splice(index, 1);
 
-  if (!donnees) {
-    alert("Aucun client à sauvegarder.");
-    return;
+  localStorage.setItem(
+    CLE_STOCKAGE,
+    JSON.stringify(clients)
+  );
+
+  afficherClients();
+
+  if (indexModification === index) {
+    viderFormulaire();
   }
-
-  const zone = document.getElementById("zoneSauvegarde");
-  zone.value = donnees;
-  zone.style.display = "block";
-  zone.focus();
-  zone.select();
-
-  alert("Données affichées. Tu peux les copier.");
 }
 function importerClients(event) {
   const fichier = event.target.files[0];
@@ -460,5 +624,79 @@ function importerDepuisTexte() {
 <button onclick="importerDepuisTexte()">
   Restaurer mes clients
 </button>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script>
+const FOLLOWUP_SUPABASE_URL ="https://ezmltopwmuqndkamozgi.supabase.co";
+const FOLLOWUP_SUPABASE_KEY = "sb_publishable_bjmDb_6Hf4hLQkucTQkJsg_kMzq-85q";
+
+window.followUpSupabase = window.supabase.createClient(
+  FOLLOWUP_SUPABASE_URL,
+  FOLLOWUP_SUPABASE_KEY
+);
+</script>
+
+<script>
+const auth = window.followUpSupabase;
+
+$("signupButton").addEventListener("click", async function() {
+  const email = $("authEmail").value.trim();
+  const password = $("authPassword").value;
+  const message = $("authMessage");
+
+  if (!email || !password) {
+    message.textContent = "Entre ton e-mail et ton mot de passe.";
+    return;
+  }
+
+  message.textContent = "Création du compte en cours...";
+
+  const { error } = await auth.auth.signUp({
+    email: email,
+    password: password
+  });
+
+  if (error) {
+    message.textContent = "Erreur : " + error.message;
+  } else {
+    message.textContent =
+      "Compte créé ! Vérifie ton e-mail pour confirmer l'inscription.";
+  }
+});
+
+$("authForm").addEventListener("submit", async function(event) {
+  event.preventDefault();
+
+  const email = $("authEmail").value.trim();
+  const password = $("authPassword").value;
+  const message = $("authMessage");
+
+  message.textContent = "Connexion en cours...";
+
+  const { error } = await auth.auth.signInWithPassword({
+    email: email,
+    password: password
+  });
+
+  if (error) {
+    message.textContent = "Erreur : " + error.message;
+  } else {
+message.textContent = "Connexion réussie !";
+await chargerClientsDepuisSupabase();
+ 
+  }
+});
+$("logoutButton").addEventListener("click", async function() {
+  const { error } = await auth.auth.signOut();
+
+  if (error) {
+    $("authMessage").textContent =
+      "Erreur de déconnexion : " + error.message;
+  } else {
+    $("authMessage").textContent =
+      "Déconnexion réussie !";
+  }
+});
+</script>
 </body>
 </html>

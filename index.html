@@ -154,12 +154,7 @@ th {
   grid-template-columns: repeat(2, 1fr);
   gap: 15px;
 }
-.client.rappel-retard {
-  border: 2px solid #dc2626;
-  background: #fef2f2;
-}
 </style>
- </style>
 </head>
 <body>
 
@@ -211,7 +206,7 @@ th {
     <div class="stat"><div class="label">Suivis terminés</div><div class="number" id="completedCount">0</div></div>
   </section>
 
-  <section class="card">
+ <section class="card">
     <h2 id="formTitle">Ajouter un client</h2>
     <form id="clientForm">
       <div class="formgrid">
@@ -233,6 +228,13 @@ th {
 
   <section class="card">
     <h2>Liste des clients</h2>
+
+<div class="filtres">
+  <button type="button" onclick="changerFiltre('tous')">Tous</button>
+  <button type="button" onclick="changerFiltre('aujourdhui')">Aujourd'hui</button>
+  <button type="button" onclick="changerFiltre('retard')">En retard</button>
+</div>
+
     <div id="liste"><p class="empty">Chargement des clients…</p></div>
   </section>
 </main>
@@ -240,6 +242,7 @@ th {
   // IMPORTANT : conserver cette clé pour retrouver les clients déjà enregistrés.
   const CLE_STOCKAGE = "followup_clients";
   let clients = [];
+ let filtreActif = "tous";
   let indexModification = -1;
 
   const $ = (id) => document.getElementById(id);
@@ -356,16 +359,33 @@ window.addEventListener("online", async function() {
     $("pendingCount").textContent = enAttente;
     $("completedCount").textContent = termines;
   }
-
+function changerFiltre(filtre) {
+  filtreActif = filtre;
+  afficherClients();
+}
   function afficherClients() {
     mettreAJourCartes();
     const liste = $("liste");
+  const dateDuJour = today();
+
+const clientsFiltres = clients
+  .map((client, index) => ({ client, index }))
+  .filter(({ client }) => {
+    const date = String(client.dateRappel || client.date_rappel || "").slice(0, 10);
+    const termine = client.statutSuivi === "completed";
+
+    if (termine) return filtreActif === "tous";
+    if (filtreActif === "retard") return date && date < dateDuJour;
+    if (filtreActif === "aujourdhui") return date === dateDuJour;
+
+    return true;
+  });
     liste.innerHTML = "";
-    if (!clients.length) {
+    if (!clientsFiltres.length) {
       liste.innerHTML = '<p class="empty">Aucun client pour le moment. Ajoutez votre premier client ci-dessus.</p>';
       return;
     }
-    clients.forEach((client, index) => {
+    clientsFiltres.forEach(({ client, index }) => {
       const article = document.createElement("article");
       article.className = "client";
       const nom = client.nom || "Client sans nom";
@@ -712,4 +732,5 @@ $("logoutButton").addEventListener("click", async function() {
 });
 </script>
 </body>
-</html>
+  </html>
+  

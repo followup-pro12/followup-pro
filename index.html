@@ -154,7 +154,12 @@ th {
   grid-template-columns: repeat(2, 1fr);
   gap: 15px;
 }
+.client.rappel-retard {
+  border: 2px solid #dc2626;
+  background: #fef2f2;
+}
 </style>
+ </style>
 </head>
 <body>
 
@@ -368,6 +373,14 @@ window.addEventListener("online", async function() {
       const email = client.email || "";
       const date = client.dateRappel || client.date_rappel || "";
       const done = client.statutSuivi === "completed";
+      const dateRappel = date ? new Date(date + "T00:00:00") : null;
+      const aujourdHui = new Date();
+      aujourdHui.setHours(0, 0, 0, 0);
+      const enRetard = dateRappel && dateRappel < aujourdHui && !done;
+      const aFaireAujourdhui = dateRappel && dateRappel.getTime() === aujourdHui.getTime() && !done;
+      if (enRetard) {
+  article.classList.add("rappel-retard");
+}
       article.innerHTML = `
         <div class="clienttop">
           <div><h3></h3><div class="details"></div></div>
@@ -383,7 +396,7 @@ window.addEventListener("online", async function() {
       article.querySelector("h3").textContent = nom;
       const details = article.querySelector(".clienttop .details");
       details.textContent = [tel, email].filter(Boolean).join(" • ") || "Aucun téléphone ni email";
-      article.querySelector(".dateDetails").textContent = "Prochain contact : " + formatDate(date);
+      article.querySelector(".dateDetails").textContent = "Prochain contact : " + formatDate(date) + (enRetard ? " — Rappel en retard" : aFaireAujourdhui ? " — À contacter aujourd'hui" : "");
       article.querySelector(".edit").addEventListener("click", () => modifierClient(index));
       article.querySelector(".call").addEventListener("click", () => {
   if (tel) {

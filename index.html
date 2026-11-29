@@ -38,14 +38,21 @@ td {
   color: #1e3a8a;
   margin-top: 0;
 }
+
 .client {
-  background: white;
-  padding: 20px;
+  background: #ffffff;
+  padding: 22px;
   margin: 18px 0;
-  border-radius: 14px;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+  border-radius: 18px;
+  box-shadow: 0 6px 20px rgba(30, 58, 138, 0.08);
+  border: 1px solid #e2e8f0;
   border-left: 5px solid #2563eb;
-}  
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.client:active {
+  transform: scale(0.99);
+  box-shadow: 0 3px 10px rgba(30, 58, 138, 0.12);
+}
 * {
   box-sizing: border-box;
 }
@@ -83,28 +90,45 @@ h2 {
   box-shadow: 0 4px 12px rgba(0,0,0,0.06);
 }
 
+
 button {
-  background: #2563eb;
+  background: linear-gradient(135deg, #2563eb, #1d4ed8);
   color: white;
   border: none;
-  padding: 12px 18px;
-  border-radius: 9px;
+  padding: 13px 20px;
+  border-radius: 12px;
   font-size: 15px;
+  font-weight: 600;
   cursor: pointer;
   margin: 5px 3px;
+  box-shadow: 0 4px 10px rgba(37, 99, 235, 0.18);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+button:active {
+  transform: scale(0.96);
+  box-shadow: 0 2px 5px rgba(37, 99, 235, 0.15);
 }
 
 button:hover {
   background: #1d4ed8;
 }
 
+
 input, select, textarea {
   width: 100%;
-  padding: 12px;
+  padding: 14px;
   margin: 8px 0;
   border: 1px solid #cbd5e1;
-  border-radius: 9px;
+  border-radius: 12px;
   font-size: 15px;
+  background: #ffffff;
+  color: #1e293b;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+input:focus, select:focus, textarea:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
 }
 
 table {
@@ -732,5 +756,4 @@ $("logoutButton").addEventListener("click", async function() {
 });
 </script>
 </body>
-  </html>
-  
+</html>

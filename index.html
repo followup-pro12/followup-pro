@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+ <!DOCTYPE html>
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
@@ -297,6 +297,15 @@ th {
   <section class="card">
     <h2>Liste des clients</h2>
 
+<div class="recherche">
+  <input
+    type="search"
+    id="rechercheClient"
+    placeholder="🔎 Rechercher un nom, téléphone ou email..."
+    oninput="rechercherClients()"
+  >
+</div>
+
 <div class="filtres">
   <button type="button" onclick="changerFiltre('tous')">Tous</button>
   <button type="button" onclick="changerFiltre('aujourdhui')">Aujourd'hui</button>
@@ -441,17 +450,35 @@ function mettreAJourCartes() {
   $("pendingCount").textContent = enRetard;
   $("completedCount").textContent = termines;
 }
-
+function rechercherClients() {
+  afficherClients();
+}
   function afficherClients() {
     mettreAJourCartes();
     const liste = $("liste");
   const dateDuJour = today();
+
+const champRecherche = $("rechercheClient");
+const recherche = champRecherche
+  ? champRecherche.value.trim().toLowerCase()
+  : "";
 
 const clientsFiltres = clients
   .map((client, index) => ({ client, index }))
   .filter(({ client }) => {
     const date = String(client.dateRappel || client.date_rappel || "").slice(0, 10);
     const termine = client.statutSuivi === "completed";
+
+    const nom = String(client.nom || "").toLowerCase();
+    const telephone = String(client.telephone || client.tel || "").toLowerCase();
+    const email = String(client.email || "").toLowerCase();
+
+    const correspondRecherche =
+      nom.includes(recherche) ||
+      telephone.includes(recherche) ||
+      email.includes(recherche);
+
+    if (!correspondRecherche) return false;
 
     if (termine) return filtreActif === "tous";
     if (filtreActif === "retard") return date && date < dateDuJour;

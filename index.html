@@ -459,6 +459,45 @@ function rechercherClients() {
   afficherClients();
 }
   function afficherClients() {
+  async function verifierRappelsNotifications() {
+  if (!("Notification" in window)) return;
+  if (Notification.permission !== "granted") return;
+  if (!("serviceWorker" in navigator)) return;
+
+  const dateAujourdhui = today();
+
+  const rappels = clients.filter(client => {
+    const date = String(
+      client.dateRappel || client.date_rappel || ""
+    ).slice(0, 10);
+
+    return (
+      client.statutSuivi !== "completed" &&
+      date &&
+      date <= dateAujourdhui
+    );
+  });
+
+  if (!rappels.length) return;
+
+  const cle = "notification_followup_" + dateAujourdhui;
+
+  if (localStorage.getItem(cle)) return;
+
+  try {
+    const registration = await navigator.serviceWorker.ready;
+
+    await registration.showNotification("FollowUp Pro", {
+      body: "Tu as " + rappels.length +
+        " rappel(s) à traiter aujourd'hui ou en retard.",
+      tag: cle
+    });
+
+    localStorage.setItem(cle, "envoyee");
+  } catch (error) {
+    console.error("Erreur notification :", error);
+  }
+}
     mettreAJourCartes();
     const liste = $("liste");
   const dateDuJour = today();
@@ -616,7 +655,7 @@ async function chargerClientsDepuisSupabase() {
   );
 
   afficherClients();
-
+  verifierRappelsNotifications();
   $("authMessage").textContent =
     "Clients chargés depuis le cloud !";
 }

@@ -678,7 +678,9 @@ async function chargerClientsDepuisSupabase() {
     const registration = await navigator.serviceWorker.register("./sw.js");
 
     await registration.update();
-
+await registration.showNotification("Test FollowUp Pro", {
+  body: "Bravo ! Les notifications fonctionnent."
+});
     message.textContent = "Notifications autorisées et service enregistré !";
   } catch (error) {
     message.textContent = "Erreur : " + error.message;

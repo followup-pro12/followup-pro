@@ -162,6 +162,48 @@ th {
   text-align: center;
 }
 
+/* Couleurs des cartes statistiques */
+
+.cards .stat:nth-child(1) {
+  background: #EFF6FF;
+  border-left: 5px solid #2563EB;
+}
+
+.cards .stat:nth-child(2) {
+  background: #EEF2FF;
+  border-left: 5px solid #6366F1;
+}
+
+.cards .stat:nth-child(3) {
+  background: #FEF2F2;
+  border-left: 5px solid #DC2626;
+}
+
+.cards .stat:nth-child(4) {
+  background: #F0FDF4;
+  border-left: 5px solid #16A34A;
+}
+
+.cards .stat:nth-child(1) .number,
+.cards .stat:nth-child(1) .label {
+  color: #1E40AF;
+}
+
+.cards .stat:nth-child(2) .number,
+.cards .stat:nth-child(2) .label {
+  color: #4338CA;
+}
+
+.cards .stat:nth-child(3) .number,
+.cards .stat:nth-child(3) .label {
+  color: #991B1B;
+}
+
+.cards .stat:nth-child(4) .number,
+.cards .stat:nth-child(4) .label {
+  color: #166534;
+}
+
 .stat .label {
   color: #64748b;
   font-size: 14px;
@@ -226,8 +268,10 @@ th {
   <section class="cards" aria-label="Tableau de bord">
     <div class="stat"><div class="label">Total clients</div><div class="number" id="totalClients">0</div></div>
     <div class="stat"><div class="label">À contacter aujourd'hui</div><div class="number" id="todayCount">0</div></div>
-    <div class="stat"><div class="label">Suivis en attente</div><div class="number" id="pendingCount">0</div></div>
-    <div class="stat"><div class="label">Suivis terminés</div><div class="number" id="completedCount">0</div></div>
+
+<div class="stat"><div class="label">Rappels en retard</div><div class="number" id="pendingCount">0</div></div>
+<div class="stat"><div class="label">Clients suivis</div><div class="number" id="completedCount">0</div></div>
+
   </section>
 
  <section class="card">
@@ -372,21 +416,32 @@ window.addEventListener("online", async function() {
     return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : value;
   }
 
-  function mettreAJourCartes() {
-    const dateAujourdhui = today();
-    const total = clients.length;
-    const termines = clients.filter(c => c.statutSuivi === "completed").length;
-    const enAttente = clients.filter(c => c.statutSuivi !== "completed" && c.dateRappel).length;
-    const aContacter = clients.filter(c => c.statutSuivi !== "completed" && c.dateRappel && c.dateRappel <= dateAujourdhui).length;
-    $("totalClients").textContent = total;
-    $("todayCount").textContent = aContacter;
-    $("pendingCount").textContent = enAttente;
-    $("completedCount").textContent = termines;
-  }
-function changerFiltre(filtre) {
-  filtreActif = filtre;
-  afficherClients();
+
+function mettreAJourCartes() {
+  const dateAujourdhui = today();
+
+  const total = clients.length;
+
+  const termines = clients.filter(
+    c => c.statutSuivi === "completed"
+  ).length;
+
+  const aContacter = clients.filter(c => {
+    const date = String(c.dateRappel || c.date_rappel || "").slice(0, 10);
+    return c.statutSuivi !== "completed" && date === dateAujourdhui;
+  }).length;
+
+  const enRetard = clients.filter(c => {
+    const date = String(c.dateRappel || c.date_rappel || "").slice(0, 10);
+    return c.statutSuivi !== "completed" && date && date < dateAujourdhui;
+  }).length;
+
+  $("totalClients").textContent = total;
+  $("todayCount").textContent = aContacter;
+  $("pendingCount").textContent = enRetard;
+  $("completedCount").textContent = termines;
 }
+
   function afficherClients() {
     mettreAJourCartes();
     const liste = $("liste");
